@@ -6,7 +6,7 @@ It watches a 12 V DC "grid" feeding a motor load. When the bus rises above **14.
 
 The over-voltage protection is **pure analog hardware**. It still trips with the Arduino unplugged.
 
-![Top view of the finished build, tripped: red LED lit, LCD reading OV TRIP](images/build_top_view_tripped.jpg)
+![Top view of the finished build, tripped: red LED lit, LCD reading OV TRIP](build_top_view_tripped.jpg)
 
 Electronics I final project, Alfred State College, Fall 2026
 **Josh Tackentien** (analog protection circuit, testing, presentation) and **James John** (embedded / Arduino layer)
@@ -29,7 +29,7 @@ The motor stands in for the town's load that the substation feeds.
 
 ## How the circuit works
 
-![Rev B wiring diagram](images/wiring_diagram_revB.png)
+![Rev B wiring diagram](wiring_diagram_revB.png)
 
 1. **Sense.** D1 (1N4007) blocks reverse polarity. R6 (15.1 kΩ), trimmer RV1 and R7 (10 kΩ) hand the trip circuit about one third of the bus voltage. **RV1 is the pickup setting.**
 2. **Decide.** Below the threshold the Zener blocks and Q1 stays off. At the ~100 µA it runs at, the 1N4733A's soft knee conducts near **3.6 V** (not its rated 5.1 V). Q1 turns on when SENSE ≈ V<sub>Z</sub> + I·R8 + V<sub>BE</sub> ≈ 3.6 + 0.4 + 0.6 ≈ 4.6 V, which is a 14.27 V supply.
@@ -42,7 +42,7 @@ The motor stands in for the town's load that the substation feeds.
 
 ## Results
 
-Every test passed. Full data, the issue log and the calibration log are in [`test-data/`](test-data/Grid_Protection_Test_Data.xlsx); the write-up is in [`docs/Final_Report.pdf`](docs/Final_Report.pdf).
+Every test passed. Full data, the issue log and the calibration log are in [`Grid_Protection_Test_Data.xlsx`](Grid_Protection_Test_Data.xlsx); the write-up is in [`Final_Report.pdf`](Final_Report.pdf).
 
 | Test | What it checks | Result |
 | --- | --- | --- |
@@ -52,19 +52,19 @@ Every test passed. Full data, the issue log and the calibration log are in [`tes
 | T5 Over-temperature | DHT11 heated with a hair dryer | Opened at 40 °C, reclosed after cooling to 33 °C |
 | T6 Trip delay | 12.7 → 15 V step, scope on the gate | Mean **682 ms**, σ 8 ms (5 runs) |
 
-![T3 sweep: motor current vs supply voltage, showing the trip and the latched falling sweep](images/t3_transfer_sweep.png)
+![T3 sweep: motor current vs supply voltage, showing the trip and the latched falling sweep](t3_transfer_sweep.png)
 
 **Retest, Dec 17, 2026 (Keysight DSOX2022A):** 644 ms at 15 V and **346 ms at 16 V**. The larger the over-voltage, the faster CB charges, so the relay trips sooner. That's a natural version of the inverse-time curves real protective relays use.
 
 | Original T6 capture (690 ms) | Retest at 15 V (644 ms) |
 | --- | --- |
-| ![Agilent scope capture of the trip delay](images/scope_trip_delay_690ms_MSO6032A.jpg) | ![Keysight scope capture of the bus step and gate drop](images/scope_trip_delay_15V_DSOX2022A.jpg) |
+| ![Agilent scope capture of the trip delay](scope_trip_delay_690ms_MSO6032A.jpg) | ![Keysight scope capture of the bus step and gate drop](scope_trip_delay_15V_DSOX2022A.jpg) |
 
 ## Simulation
 
-[`simulation/Grid_Protection_Analog_RevA.asc`](simulation/Grid_Protection_Analog_RevA.asc) (LTspice) ramps the supply 12.7 → 14.5 V and back. The gate drops at about 13.4 V, stays latched, and recovers when S1 is pressed at 5.5 s.
+[`Grid_Protection_Analog_RevA.asc`](Grid_Protection_Analog_RevA.asc) (LTspice) ramps the supply 12.7 → 14.5 V and back. The gate drops at about 13.4 V, stays latched, and recovers when S1 is pressed at 5.5 s.
 
-![LTspice Rev A: input, SENSE and gate voltages](images/ltspice_revA_trip_and_reset.png)
+![LTspice Rev A: input, SENSE and gate voltages](ltspice_revA_trip_and_reset.png)
 
 The bench build first tripped at the *normal* 12.7 V, because the real Zener's knee is much softer than the model's. Rev B raises R6 to 15.1 kΩ, drops R9 to 5.1 kΩ and adds CB. `Grid_Protection_Analog_RevB.asc` has those values, but with its soft-knee Zener model it needs RV1 near 0–0.7 kΩ to trip at 15 V. Treat the bench data as the reference.
 
@@ -79,29 +79,27 @@ The bench build first tripped at the *normal* 12.7 V, because the real Zener's k
 
 | First breadboard | Protection circuit, debugged | Working |
 | --- | --- | --- |
-| ![First breadboard](images/first_breadboard.jpg) | ![Close-up of the protection circuit](images/protection_circuit_closeup.jpg) | ![LCD reading GRID OK](images/lcd_grid_ok.jpg) |
+| ![First breadboard](first_breadboard.jpg) | ![Close-up of the protection circuit](protection_circuit_closeup.jpg) | ![LCD reading GRID OK](lcd_grid_ok.jpg) |
 
 ## Firmware
 
-[`firmware/Grid_Protection_Unit/Grid_Protection_Unit.ino`](firmware/Grid_Protection_Unit/Grid_Protection_Unit.ino), Arduino Mega 2560.
+[`Grid_Protection_Unit.ino`](Grid_Protection_Unit.ino), Arduino Mega 2560.
 
 - **Libraries:** `LiquidCrystal` (built in) and the Adafruit **DHT sensor library** (install it with the Library Manager).
 - **States:** `GRID_OK`, `HW_TRIP` (hardware latched), `TEMP_TRIP`, `SOTF_BLOCK`.
 - **Telemetry:** Serial Monitor / Serial Plotter at **115200 baud**.
 - **Calibrate:** set `VREF` to your Mega's measured 5 V pin. `OV_TRIP_V` isn't used by the logic; the real trip point is set in hardware by RV1.
 
-## Repository layout
+## Files
 
-```
-Grid-Protection-Unit/
-├── README.md
-├── docs/Final_Report.pdf              course report
-├── firmware/Grid_Protection_Unit/     Arduino sketch
-├── hardware/Wiring_Diagram_RevB.pdf   full wiring diagram
-├── simulation/                        LTspice Rev A and Rev B
-├── test-data/                         test workbook: T1–T6, calibration log, issue log
-└── images/                            build photos, scope captures, plots
-```
+| File | What it is |
+| --- | --- |
+| `Final_Report.pdf` | Course report |
+| `Grid_Protection_Unit.ino` | Arduino Mega sketch |
+| `Wiring_Diagram_RevB.pdf` | Full wiring diagram |
+| `Grid_Protection_Analog_RevA.asc`, `Grid_Protection_Analog_RevB.asc` | LTspice simulations |
+| `Grid_Protection_Test_Data.xlsx` | Test workbook: T1–T6, calibration log, issue log |
+| `*.jpg`, `*.png` | Build photos, scope captures, plots |
 
 ## Next steps
 
